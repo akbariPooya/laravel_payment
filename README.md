@@ -1,21 +1,30 @@
 # alireza/payment
 
-پکیج لاراول برای پرداخت آنلاین با درگاه‌های **زیبال**، **زرین‌پال** و **پیمنتو (کریپتو)** با یک رابط یکسان، لاگ اختصاصی و امکان افزودن درگاه جدید.
+A Laravel package for online payments with **Zibal**, **Zarinpal** and **Paymento (crypto)** behind one common
+interface, with a dedicated log channel and support for custom gateways.
 
-- PHP ‎^8.2 و Laravel ‎11 / 12 / 13
+- PHP `^8.2`, Laravel 11 / 12 / 13
 - Namespace: `Alireza\Payment`
 - Facade: `Payment`
 
+Persian version: [README.md](README.fa.md)
+
 ---
 
-## نصب
+## Installation
 
-پکیج داخل پروژه و به‌صورت path repository استفاده می‌شود. در `composer.json` پروژه:
+The package is used inside the project as a path repository. In the project's `composer.json`:
 
 ```json
 {
     "repositories": [
-        { "type": "path", "url": "packages/alireza/payment", "options": { "symlink": true } }
+        {
+            "type": "path",
+            "url": "packages/alireza/payment",
+            "options": {
+                "symlink": true
+            }
+        }
     ],
     "require": {
         "alireza/payment": "@dev"
@@ -23,27 +32,27 @@
 }
 ```
 
-سپس:
+Then run:
 
 ```bash
 composer update alireza/payment
 ```
 
-ServiceProvider و Facade با Package Auto-Discovery ثبت می‌شوند.
+The service provider and facade are registered through package auto-discovery.
 
-> در Docker پوشهٔ `packages/` باید قبل از `composer install` داخل image کپی شده باشد.
+> In Docker, the `packages/` directory must be copied into the image before `composer install` runs.
 
-### انتشار فایل config (اختیاری)
+### Publish the config file (optional)
 
 ```bash
 php artisan vendor:publish --tag=payment-config
 ```
 
-بدون انتشار هم کار می‌کند؛ مقادیر از `.env` خوانده می‌شود.
+The package works without publishing; values are read from `.env`.
 
 ---
 
-## تنظیمات `.env`
+## Environment variables
 
 ```dotenv
 PAYMENT_DEFAULT_GATEWAY=zibal
@@ -65,13 +74,13 @@ ZIBAL_MERCHANT_ID=
 ZIBAL_CALLBACK_URL=https://example.com/payment/callback/zibal
 ZIBAL_SANDBOX=false
 ZIBAL_LAZY=true
-ZIBAL_ALLOWED_CARDS=            # شماره کارت‌ها با کاما جدا شوند (اختیاری)
+ZIBAL_ALLOWED_CARDS=            # comma separated card numbers (optional)
 
 # Zarinpal
 ZARINPAL_MERCHANT_ID=
 ZARINPAL_CALLBACK_URL=https://example.com/payment/callback/zarinpal
 ZARINPAL_SANDBOX=false
-ZARINPAL_AMOUNT_MULTIPLIER=10   # تومان -> ریال
+ZARINPAL_AMOUNT_MULTIPLIER=10   # Toman -> Rial
 
 # Paymento
 PAYMENTO_API_KEY=
@@ -81,23 +90,24 @@ PAYMENTO_FIAT_CURRENCY=USD
 PAYMENTO_RISK_SPEED=1
 ```
 
-کلیدهای `base_url` و `payment_url` هر درگاه هم قابل override هستند (`ZIBAL_BASE_URL`، `ZARINPAL_PAYMENT_URL`، ...).
+Each gateway's `base_url` and `payment_url` can also be overridden (`ZIBAL_BASE_URL`, `ZARINPAL_PAYMENT_URL`, ...).
 
-| درگاه | کلیدهای مهم در `config/payment.php` |
-|---|---|
-| zibal | `merchant_id`, `callback_url`, `sandbox`, `allowed_cards`, `zibal_lazy` |
+| Gateway  | Main keys in `config/payment.php`                                         |
+|----------|---------------------------------------------------------------------------|
+| zibal    | `merchant_id`, `callback_url`, `sandbox`, `allowed_cards`, `zibal_lazy`   |
 | zarinpal | `merchant_id`, `callback_url`, `sandbox`, `currency`, `amount_multiplier` |
-| paymento | `api_key`, `secret_key`, `callback_url`, `fiat_currency`, `risk_speed` |
+| paymento | `api_key`, `secret_key`, `callback_url`, `fiat_currency`, `risk_speed`    |
 
-**حالت sandbox:** با `ZIBAL_SANDBOX=true` مرچنت `zibal` و با `ZARINPAL_SANDBOX=true` آدرس و مرچنت تستی زرین‌پال استفاده می‌شود.
+**Sandbox mode:** `ZIBAL_SANDBOX=true` uses the `zibal` test merchant; `ZARINPAL_SANDBOX=true` uses Zarinpal's sandbox
+URL and test merchant.
 
 ---
 
-## شروع سریع
+## Quick start
 
-### ۱) ساخت درخواست پرداخت
+### 1) Create a payment request
 
-مبلغ همیشه **به تومان** است؛ تبدیل به ریال را خود درایور انجام می‌دهد.
+Amounts are always **in Toman**; the driver converts to Rial where the gateway needs it.
 
 ```php
 use Alireza\Payment\Data\Invoice;
@@ -105,17 +115,17 @@ use Alireza\Payment\Exceptions\PaymentRequestFailException;
 use Alireza\Payment\Facades\Payment;
 
 $invoice = new Invoice(
-    amount: 150_000,              // تومان
+    amount: 150_000,              // Toman
     mobile: '09120000000',
     orderId: (string) $order->id,
-    description: "سفارش {$order->id}",
+    description: "Order {$order->id}",
 );
 
 try {
-    $gateway  = Payment::gateway('zibal');   // یا zarinpal / paymento
+    $gateway  = Payment::gateway('zibal');   // or zarinpal / paymento
     $response = $gateway->payRequest($invoice);
 
-    // شناسه تراکنش را ذخیره کنید تا در callback پیدایش کنید
+    // Store the transaction id so you can find the order in the callback
     $order->update(['transaction_id' => $response->transactionId]);
 
     return redirect()->away($gateway->paymentLink($response));
@@ -125,11 +135,11 @@ try {
 }
 ```
 
-`PaymentRequestResponse` شامل `transactionId`، `result` و `message` است.
+`PaymentRequestResponse` exposes `transactionId`, `result` and `message`.
 
-اگر نام درگاه را ندهید، درگاه پیش‌فرض (`PAYMENT_DEFAULT_GATEWAY`) استفاده می‌شود: `Payment::gateway()`.
+If you omit the gateway name, the default gateway (`PAYMENT_DEFAULT_GATEWAY`) is used: `Payment::gateway()`.
 
-### ۲) تأیید پرداخت (Callback)
+### 2) Verify a payment (callback)
 
 ```php
 use Alireza\Payment\Exceptions\PaymentVerifyException;
@@ -137,32 +147,32 @@ use Alireza\Payment\Exceptions\PaymentVerifyException;
 try {
     $result = Payment::gateway('zibal')->verify($trackId);
 
-    $result->getRefCode();     // شماره پیگیری/مرجع
-    $result->getOrigin();      // شماره کارت مبدا
+    $result->getRefCode();     // reference / tracking number
+    $result->getOrigin();      // payer card number
     $result->getMessage();
     $result->getResultCode();
-    $result->getResultLabel(); // شرح فارسی نتیجه
+    $result->getResultLabel(); // human readable result
 } catch (PaymentVerifyException $e) {
-    // پرداخت تأیید نشد
+    // payment was not verified
     $httpOk = $e->getGatewayResponse()->ok();
 }
 ```
 
-هر نتیجهٔ غیرموفق (از جمله «قبلاً تأیید شده») باعث `PaymentVerifyException` می‌شود.
+Every unsuccessful result (including "already verified") throws `PaymentVerifyException`.
 
-#### پارامترهای callback هر درگاه
+#### Callback parameters per gateway
 
-| درگاه | پارامترهای بازگشتی | شناسه برای verify |
-|---|---|---|
-| زیبال | `success`, `status`, `trackId`, `orderId` | `trackId` |
-| زرین‌پال | `Authority`, `Status` (`OK`/`NOK`) | `Authority` |
-| پیمنتو | `Token`, `PaymentId` + هدر `X-HMAC-SHA256-SIGNATURE` | `Token` |
+| Gateway  | Callback parameters                                     | Id used for verify |
+|----------|---------------------------------------------------------|--------------------|
+| Zibal    | `success`, `status`, `trackId`, `orderId`               | `trackId`          |
+| Zarinpal | `Authority`, `Status` (`OK`/`NOK`)                      | `Authority`        |
+| Paymento | `Token`, `PaymentId` + header `X-HMAC-SHA256-SIGNATURE` | `Token`            |
 
-قبل از `verify` وضعیت callback را چک کنید (مثلاً `success == 1` در زیبال یا `Status == OK` در زرین‌پال).
+Check the callback status before calling `verify` (for example `success == 1` for Zibal or `Status == OK` for Zarinpal).
 
-### زرین‌پال: ارسال Invoice هنگام verify
+### Zarinpal: pass the invoice when verifying
 
-زرین‌پال برای تأیید به مبلغ نیاز دارد:
+Zarinpal needs the amount to verify:
 
 ```php
 $result = Payment::gateway('zarinpal')->verify(
@@ -171,19 +181,19 @@ $result = Payment::gateway('zarinpal')->verify(
 );
 ```
 
-بدون Invoice، `InvalidArgumentException` پرتاب می‌شود.
+Without an invoice an `InvalidArgumentException` is thrown.
 
 ---
 
-## پیمنتو (کریپتو)
+## Paymento (crypto)
 
-### Invoice اختصاصی
+### Dedicated invoice
 
 ```php
 use Alireza\Payment\Gateways\Paymento\PaymentoInvoice;
 
 $invoice = new PaymentoInvoice(
-    amount: 25,                       // مبلغ به واحد fiat_currency (پیش‌فرض USD)
+    amount: 25,                       // in fiat_currency units (default USD)
     mobile: $user->mobile,
     orderId: (string) $order->id,
     additionalData: [
@@ -196,7 +206,7 @@ $response = $gateway->payRequest($invoice);
 $url      = $gateway->paymentLink($response);   // https://app.paymento.io/gateway?token=...
 ```
 
-### اعتبارسنجی امضای callback
+### Validating the callback signature
 
 ```php
 use Alireza\Payment\Gateways\Paymento\PaymentoSecurity;
@@ -208,9 +218,9 @@ if (!$security->checkCallback($request->header('X-HMAC-SHA256-SIGNATURE', ''), $
 }
 ```
 
-### نتیجهٔ verify و اطلاعات کریپتو
+### Verify result and crypto details
 
-`verify()` یک `PaymentoPaymentVerifyResult` برمی‌گرداند که `CryptoPaymentVerifyInterface` را پیاده می‌کند:
+`verify()` returns a `PaymentoPaymentVerifyResult`, which implements `CryptoPaymentVerifyInterface`:
 
 ```php
 $result = Payment::gateway('paymento')->verify($token);
@@ -220,13 +230,13 @@ $result->getCryptoCurrency();
 $result->getNetwork();
 $result->getStandard();
 
-$result->data->orderStatus;          // enum PaymentoOrderStatus
+$result->data->orderStatus;          // PaymentoOrderStatus enum
 $result->data->orderStatus->isFailed();
 $result->data->isConfirmed();
-$result->data->toArray();            // مناسب ذخیره در metadata
+$result->data->toArray();            // handy for storing as metadata
 ```
 
-برای تشخیص نتیجهٔ کریپتو در کد عمومی:
+To detect a crypto result in generic code:
 
 ```php
 use Alireza\Payment\Contracts\CryptoPaymentVerifyInterface;
@@ -234,13 +244,14 @@ use Alireza\Payment\Contracts\CryptoPaymentVerifyInterface;
 if ($result instanceof CryptoPaymentVerifyInterface) { /* ... */ }
 ```
 
-وضعیت‌های `PaymentoOrderStatus`: `Initialize`, `Pending`, `PartialPaid`, `WaitingToConfirm`, `Timeout`, `UserCanceled`, `Paid`, `Approve`, `Reject`.
+`PaymentoOrderStatus` cases: `Initialize`, `Pending`, `PartialPaid`, `WaitingToConfirm`, `Timeout`, `UserCanceled`,
+`Paid`, `Approve`, `Reject`.
 
 ---
 
-## افزودن درگاه دلخواه
+## Adding a custom gateway
 
-۱) کلاس درگاه با پیاده‌سازی `Alireza\Payment\Contracts\PaymentGateway`:
+1) Implement `Alireza\Payment\Contracts\PaymentGateway`:
 
 ```php
 class MyGateway implements PaymentGateway
@@ -258,56 +269,57 @@ class MyGateway implements PaymentGateway
 }
 ```
 
-نتیجهٔ verify باید از `Alireza\Payment\Data\PaymentVerifyResult` ارث ببرد.
+The verify result must extend `Alireza\Payment\Data\PaymentVerifyResult`.
 
-۲) ثبت در `AppServiceProvider::boot()`:
+2) Register it in `AppServiceProvider::boot()`:
 
 ```php
 Payment::extend('my-gateway', fn (string $name, array $config, $http, $logger)
     => new MyGateway($config, $http, $logger));
 ```
 
-۳) استفاده: `Payment::gateway('my-gateway')`.
+3) Use it: `Payment::gateway('my-gateway')`.
 
-متدهای کمکی: `Payment::has('zibal')`، `Payment::availableGateways()`، `Payment::getDefaultGateway()`.
-
----
-
-## لاگ
-
-همهٔ درخواست‌ها و پاسخ‌های درگاه‌ها در کانال `payment` ثبت می‌شود (`storage/logs/payment*.log`). اگر پروژه کانال `payment` نداشته باشد، پکیج یک کانال `daily` می‌سازد؛ اگر داشته باشد، همان استفاده می‌شود.
-
-- هدرهای حساس (مثل `Api-Key`) در لاگ ماسک می‌شوند.
-- با `PAYMENT_LOG_PAYLOAD=false` بدنهٔ درخواست‌ها لاگ نمی‌شود.
-- با `PAYMENT_LOG_ENABLED=false` لاگ پکیج خاموش می‌شود.
-
-داخل پروژه هم می‌توانید از `Log::channel('payment')` استفاده کنید.
+Helpers: `Payment::has('zibal')`, `Payment::availableGateways()`, `Payment::getDefaultGateway()`.
 
 ---
 
-## استثناها
+## Logging
 
-| کلاس | زمان پرتاب |
-|---|---|
-| `PaymentRequestFailException` | خطا در ساخت درخواست پرداخت |
-| `PaymentVerifyException` | خطا یا رد شدن verify |
-| `InvalidArgumentException` | درگاه تنظیم/پشتیبانی نشده، یا verify زرین‌پال بدون Invoice |
+All gateway requests and responses are written to the `payment` channel (`storage/logs/payment*.log`). If the host
+project has no `payment` channel, the package registers a `daily` one; if it has one, that channel is used.
 
-هر دو استثنای اول از `PaymentException` ارث می‌برند و متد `getGatewayResponse()` دارند که پاسخ خام HTTP را برمی‌گرداند.
+- Sensitive headers (such as `Api-Key`) are redacted.
+- `PAYMENT_LOG_PAYLOAD=false` stops request bodies from being logged.
+- `PAYMENT_LOG_ENABLED=false` turns the package logging off.
+
+You can also use `Log::channel('payment')` in your own code.
 
 ---
 
-## ساختار پکیج
+## Exceptions
+
+| Class                         | Thrown when                                                             |
+|-------------------------------|-------------------------------------------------------------------------|
+| `PaymentRequestFailException` | creating the payment request failed                                     |
+| `PaymentVerifyException`      | verification failed or was rejected                                     |
+| `InvalidArgumentException`    | gateway not configured/supported, or Zarinpal verify without an invoice |
+
+The first two extend `PaymentException` and expose `getGatewayResponse()`, which returns the raw HTTP response.
+
+---
+
+## Package layout
 
 ```
 src/
-├── Config/          تنظیمات تایپ‌شده هر درگاه (ZibalConfig, ...)
+├── Config/          typed per-gateway settings (ZibalConfig, ...)
 ├── Contracts/       PaymentGateway, CryptoPaymentVerifyInterface, ...
 ├── Data/            Invoice, PaymentRequestResponse, PaymentVerifyResult
 ├── Exceptions/
 ├── Facades/Payment.php
 ├── Gateways/        Zibal / Zarinpal / Paymento
-├── Http/            PaymentHttpClient (retry, timeout, لاگ)
+├── Http/            PaymentHttpClient (retry, timeout, logging)
 ├── Logging/         PaymentLogger
 ├── PaymentManager.php
 └── PaymentServiceProvider.php
@@ -315,8 +327,8 @@ src/
 
 ---
 
-## نکات
+## Notes
 
-- تمام مبالغ ورودی `Invoice` **تومان** هستند (به‌جز پیمنتو که به واحد `fiat_currency` است).
-- درگاه‌ها داخل `PaymentManager` کش می‌شوند؛ هر `Payment::gateway('x')` همان نمونه را برمی‌گرداند.
-- مقدار `merchant_id` و `callback_url` زیبال اجباری است؛ نبودن آن در `.env` خطای TypeError می‌دهد.
+- All `Invoice` amounts are in **Toman** (except Paymento, which uses `fiat_currency` units).
+- Gateways are cached inside `PaymentManager`; repeated `Payment::gateway('x')` calls return the same instance.
+- Zibal's `merchant_id` and `callback_url` are required; leaving them out of `.env` causes a `TypeError`.
