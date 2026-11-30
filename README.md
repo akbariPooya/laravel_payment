@@ -19,15 +19,12 @@ The package is used inside the project as a path repository. In the project's `c
 {
     "repositories": [
         {
-            "type": "path",
-            "url": "packages/alireza/payment",
-            "options": {
-                "symlink": true
-            }
-        }
+           "type": "vcs",
+           "url": "https://github.com/your-username/your-private-repo.git"
+       }
     ],
     "require": {
-        "alireza/payment": "@dev"
+        "alireza/payment": "v1.0.0"
     }
 }
 ```
