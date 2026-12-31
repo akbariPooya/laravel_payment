@@ -2,10 +2,12 @@
 
 namespace Alireza\Payment;
 
+use Alireza\Payment\Config\AqayePardakhtConfig;
 use Alireza\Payment\Config\PaymentoConfig;
 use Alireza\Payment\Config\ZarinpalConfig;
 use Alireza\Payment\Config\ZibalConfig;
 use Alireza\Payment\Contracts\PaymentGateway;
+use Alireza\Payment\Gateways\AqayePardakht\AqayePardakhtPaymentGateway;
 use Alireza\Payment\Gateways\Paymento\PaymentoPaymentGateway;
 use Alireza\Payment\Gateways\Zarinpal\ZarinpalPaymentGateway;
 use Alireza\Payment\Gateways\Zibal\ZibalPaymentGateway;
@@ -102,10 +104,11 @@ class PaymentManager
         }
 
         return match ($name) {
-            'zibal'    => new ZibalPaymentGateway(ZibalConfig::fromArray($gatewayConfig), $this->http, $this->logger),
-            'zarinpal' => new ZarinpalPaymentGateway(ZarinpalConfig::fromArray($gatewayConfig), $this->http, $this->logger),
-            'paymento' => new PaymentoPaymentGateway(PaymentoConfig::fromArray($gatewayConfig), $this->http, $this->logger),
-            default    => throw new InvalidArgumentException(sprintf(
+            'zibal'           => new ZibalPaymentGateway(ZibalConfig::fromArray($gatewayConfig), $this->http, $this->logger),
+            'zarinpal'        => new ZarinpalPaymentGateway(ZarinpalConfig::fromArray($gatewayConfig), $this->http, $this->logger),
+            'paymento'        => new PaymentoPaymentGateway(PaymentoConfig::fromArray($gatewayConfig), $this->http, $this->logger),
+            'aqayepardakht'   => new AqayePardakhtPaymentGateway(AqayePardakhtConfig::fromArray($gatewayConfig), $this->http, $this->logger),
+            default           => throw new InvalidArgumentException(sprintf(
                 'Payment gateway [%s] is not supported. Register it with extend().',
                 $name,
             )),

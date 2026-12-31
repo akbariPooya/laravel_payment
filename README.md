@@ -1,6 +1,6 @@
 # alireza/payment
 
-A Laravel package for online payments with **Zibal**, **Zarinpal** and **Paymento (crypto)** behind one common
+A Laravel package for online payments with **Zibal**, **Zarinpal**, **Paymento (crypto)** and **Aqaye Pardakht** behind one common
 interface, with a dedicated log channel and support for custom gateways.
 
 - PHP `^8.2`, Laravel 11 / 12 / 13
@@ -85,18 +85,26 @@ PAYMENTO_SECRET_KEY=
 PAYMENTO_CALLBACK_URL=https://example.com/payment/callback/paymento
 PAYMENTO_FIAT_CURRENCY=USD
 PAYMENTO_RISK_SPEED=1
+
+# Aqaye Pardakht
+AQAYEPARDAKHT_PIN=
+AQAYEPARDAKHT_CALLBACK_URL=https://example.com/payment/callback/aqayepardakht
+AQAYEPARDAKHT_SANDBOX=false
+AQAYEPARDAKHT_CALLBACK_METHOD=GET
+AQAYEPARDAKHT_CARD_NUMBER=          # optional 16-digit card allowed to pay
 ```
 
 Each gateway's `base_url` and `payment_url` can also be overridden (`ZIBAL_BASE_URL`, `ZARINPAL_PAYMENT_URL`, ...).
 
 | Gateway  | Main keys in `config/payment.php`                                         |
 |----------|---------------------------------------------------------------------------|
-| zibal    | `merchant_id`, `callback_url`, `sandbox`, `allowed_cards`, `zibal_lazy`   |
-| zarinpal | `merchant_id`, `callback_url`, `sandbox`, `currency`, `amount_multiplier` |
-| paymento | `api_key`, `secret_key`, `callback_url`, `fiat_currency`, `risk_speed`    |
+| zibal           | `merchant_id`, `callback_url`, `sandbox`, `allowed_cards`, `zibal_lazy`     |
+| zarinpal        | `merchant_id`, `callback_url`, `sandbox`, `currency`, `amount_multiplier`   |
+| paymento        | `api_key`, `secret_key`, `callback_url`, `fiat_currency`, `risk_speed`      |
+| aqayepardakht   | `pin`, `callback_url`, `sandbox`, `callback_method`, `card_number`          |
 
 **Sandbox mode:** `ZIBAL_SANDBOX=true` uses the `zibal` test merchant; `ZARINPAL_SANDBOX=true` uses Zarinpal's sandbox
-URL and test merchant.
+URL and test merchant; `AQAYEPARDAKHT_SANDBOX=true` sends pin `sandbox` and redirects to `/startpay/sandbox/{transid}`.
 
 ---
 
@@ -119,7 +127,7 @@ $invoice = new Invoice(
 );
 
 try {
-    $gateway  = Payment::gateway('zibal');   // or zarinpal / paymento
+    $gateway  = Payment::gateway('zibal');   // or zarinpal / paymento / aqayepardakht
     $response = $gateway->payRequest($invoice);
 
     // Store the transaction id so you can find the order in the callback
@@ -159,26 +167,44 @@ Every unsuccessful result (including "already verified") throws `PaymentVerifyEx
 
 #### Callback parameters per gateway
 
-| Gateway  | Callback parameters                                     | Id used for verify |
-|----------|---------------------------------------------------------|--------------------|
-| Zibal    | `success`, `status`, `trackId`, `orderId`               | `trackId`          |
-| Zarinpal | `Authority`, `Status` (`OK`/`NOK`)                      | `Authority`        |
-| Paymento | `Token`, `PaymentId` + header `X-HMAC-SHA256-SIGNATURE` | `Token`            |
+| Gateway        | Callback parameters                                                                  | Id used for verify |
+|----------------|--------------------------------------------------------------------------------------|--------------------|
+| Zibal          | `success`, `status`, `trackId`, `orderId`                                            | `trackId`          |
+| Zarinpal       | `Authority`, `Status` (`OK`/`NOK`)                                                   | `Authority`        |
+| Paymento       | `Token`, `PaymentId` + header `X-HMAC-SHA256-SIGNATURE`                              | `Token`            |
+| Aqaye Pardakht | `transid`, `status`, `tracking_number`, `cardnumber`, `invoice_id`, `bank`           | `transid`          |
 
-Check the callback status before calling `verify` (for example `success == 1` for Zibal or `Status == OK` for Zarinpal).
+Check the callback status before calling `verify` (for example `success == 1` for Zibal, `Status == OK` for Zarinpal, or `status == 1` for Aqaye Pardakht).
 
-### Zarinpal: pass the invoice when verifying
+### Zarinpal and Aqaye Pardakht: pass the invoice when verifying
 
-Zarinpal needs the amount to verify:
+Zarinpal and Aqaye Pardakht need the amount to verify:
 
 ```php
 $result = Payment::gateway('zarinpal')->verify(
     $authority,
     new Invoice(amount: $paymentVerify->amount),
 );
+
+$result = Payment::gateway('aqayepardakht')->verify(
+    $transId,
+    new Invoice(amount: $paymentVerify->amount),
+);
 ```
 
 Without an invoice an `InvalidArgumentException` is thrown.
+
+Aqaye Pardakht amounts are already in Toman. The verify API does not return the tracking number or card; attach them from the callback:
+
+```php
+use Alireza\Payment\Gateways\AqayePardakht\AqayePardakhtPaymentVerifyResult;
+
+if ($result instanceof AqayePardakhtPaymentVerifyResult) {
+    $result = $result->withCallback($request->all());
+    $result->getRefCode(); // tracking_number when present
+    $result->getOrigin();  // masked cardnumber
+}
+```
 
 ---
 
@@ -300,7 +326,7 @@ You can also use `Log::channel('payment')` in your own code.
 |-------------------------------|-------------------------------------------------------------------------|
 | `PaymentRequestFailException` | creating the payment request failed                                     |
 | `PaymentVerifyException`      | verification failed or was rejected                                     |
-| `InvalidArgumentException`    | gateway not configured/supported, or Zarinpal verify without an invoice |
+| `InvalidArgumentException`    | gateway not configured/supported, or Zarinpal/Aqaye Pardakht verify without an invoice |
 
 The first two extend `PaymentException` and expose `getGatewayResponse()`, which returns the raw HTTP response.
 
@@ -315,7 +341,7 @@ src/
 ├── Data/            Invoice, PaymentRequestResponse, PaymentVerifyResult
 ├── Exceptions/
 ├── Facades/Payment.php
-├── Gateways/        Zibal / Zarinpal / Paymento
+├── Gateways/        Zibal / Zarinpal / Paymento / AqayePardakht
 ├── Http/            PaymentHttpClient (retry, timeout, logging)
 ├── Logging/         PaymentLogger
 ├── PaymentManager.php
@@ -326,6 +352,6 @@ src/
 
 ## Notes
 
-- All `Invoice` amounts are in **Toman** (except Paymento, which uses `fiat_currency` units).
+- All `Invoice` amounts are in **Toman** (except Paymento, which uses `fiat_currency` units). Aqaye Pardakht also expects Toman, so no conversion is applied.
 - Gateways are cached inside `PaymentManager`; repeated `Payment::gateway('x')` calls return the same instance.
 - Zibal's `merchant_id` and `callback_url` are required; leaving them out of `.env` causes a `TypeError`.

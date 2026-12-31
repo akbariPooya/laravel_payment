@@ -1,6 +1,6 @@
 {
     "name": "alireza/payment",
-    "description": "Reusable Laravel payment gateway package (Zibal, Zarinpal, Paymento) with a daily payment log channel.",
+    "description": "Reusable Laravel payment gateway package (Zibal, Zarinpal, Paymento, AqayePardakht) with a daily payment log channel.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -9,7 +9,8 @@
         "gateway",
         "zibal",
         "zarinpal",
-        "paymento"
+        "paymento",
+        "aqayepardakht"
     ],
     "require": {
         "php": "^8.2",

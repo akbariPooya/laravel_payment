@@ -100,6 +100,17 @@ return [
             'risk_speed'    => env('PAYMENTO_RISK_SPEED', '1'),
         ],
 
+        'aqayepardakht' => [
+            'sandbox'          => env('AQAYEPARDAKHT_SANDBOX'),
+            'pin'              => env('AQAYEPARDAKHT_PIN'),
+            'callback_url'     => env('AQAYEPARDAKHT_CALLBACK_URL'),
+            'callback_method'  => env('AQAYEPARDAKHT_CALLBACK_METHOD', 'GET'),
+            'base_url'         => env('AQAYEPARDAKHT_BASE_URL', 'https://panel.aqayepardakht.ir/api/v2'),
+            'payment_url'      => env('AQAYEPARDAKHT_PAYMENT_URL', 'https://panel.aqayepardakht.ir/startpay'),
+            // Optional 16-digit card number allowed to pay.
+            'card_number'      => env('AQAYEPARDAKHT_CARD_NUMBER'),
+        ],
+
     ],
 
 ];

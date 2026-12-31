@@ -2,7 +2,7 @@
 
 English version: [README.en.md](README.md)
 
-پکیج لاراول برای پرداخت آنلاین با درگاه‌های **زیبال**، **زرین‌پال** و **پیمنتو (کریپتو)** با یک رابط یکسان، لاگ اختصاصی
+پکیج لاراول برای پرداخت آنلاین با درگاه‌های **زیبال**، **زرین‌پال**، **پیمنتو (کریپتو)** و **آقای پرداخت** با یک رابط یکسان، لاگ اختصاصی
 و امکان افزودن درگاه جدید.
 
 - PHP ‎^8.2 و Laravel ‎11 / 12 / 13
@@ -88,18 +88,26 @@ PAYMENTO_SECRET_KEY=
 PAYMENTO_CALLBACK_URL=https://example.com/payment/callback/paymento
 PAYMENTO_FIAT_CURRENCY=USD
 PAYMENTO_RISK_SPEED=1
+
+# Aqaye Pardakht
+AQAYEPARDAKHT_PIN=
+AQAYEPARDAKHT_CALLBACK_URL=https://example.com/payment/callback/aqayepardakht
+AQAYEPARDAKHT_SANDBOX=false
+AQAYEPARDAKHT_CALLBACK_METHOD=GET
+AQAYEPARDAKHT_CARD_NUMBER=          # شماره کارت ۱۶ رقمی مجاز (اختیاری)
 ```
 
 کلیدهای `base_url` و `payment_url` هر درگاه هم قابل override هستند (`ZIBAL_BASE_URL`، `ZARINPAL_PAYMENT_URL`، ...).
 
 | درگاه    | کلیدهای مهم در `config/payment.php`                                       |
 |----------|---------------------------------------------------------------------------|
-| zibal    | `merchant_id`, `callback_url`, `sandbox`, `allowed_cards`, `zibal_lazy`   |
-| zarinpal | `merchant_id`, `callback_url`, `sandbox`, `currency`, `amount_multiplier` |
-| paymento | `api_key`, `secret_key`, `callback_url`, `fiat_currency`, `risk_speed`    |
+| zibal           | `merchant_id`, `callback_url`, `sandbox`, `allowed_cards`, `zibal_lazy`   |
+| zarinpal        | `merchant_id`, `callback_url`, `sandbox`, `currency`, `amount_multiplier` |
+| paymento        | `api_key`, `secret_key`, `callback_url`, `fiat_currency`, `risk_speed`    |
+| aqayepardakht   | `pin`, `callback_url`, `sandbox`, `callback_method`, `card_number`        |
 
-**حالت sandbox:** با `ZIBAL_SANDBOX=true` مرچنت `zibal` و با `ZARINPAL_SANDBOX=true` آدرس و مرچنت تستی زرین‌پال استفاده
-می‌شود.
+**حالت sandbox:** با `ZIBAL_SANDBOX=true` مرچنت `zibal`، با `ZARINPAL_SANDBOX=true` آدرس و مرچنت تستی زرین‌پال، و با
+`AQAYEPARDAKHT_SANDBOX=true` پین `sandbox` و آدرس `/startpay/sandbox/{transid}` استفاده می‌شود.
 
 ---
 
@@ -122,7 +130,7 @@ $invoice = new Invoice(
 );
 
 try {
-    $gateway  = Payment::gateway('zibal');   // یا zarinpal / paymento
+    $gateway  = Payment::gateway('zibal');   // یا zarinpal / paymento / aqayepardakht
     $response = $gateway->payRequest($invoice);
 
     // شناسه تراکنش را ذخیره کنید تا در callback پیدایش کنید
@@ -162,26 +170,44 @@ try {
 
 #### پارامترهای callback هر درگاه
 
-| درگاه    | پارامترهای بازگشتی                                   | شناسه برای verify |
-|----------|------------------------------------------------------|-------------------|
-| زیبال    | `success`, `status`, `trackId`, `orderId`            | `trackId`         |
-| زرین‌پال | `Authority`, `Status` (`OK`/`NOK`)                   | `Authority`       |
-| پیمنتو   | `Token`, `PaymentId` + هدر `X-HMAC-SHA256-SIGNATURE` | `Token`           |
+| درگاه         | پارامترهای بازگشتی                                                                  | شناسه برای verify |
+|---------------|-------------------------------------------------------------------------------------|-------------------|
+| زیبال         | `success`, `status`, `trackId`, `orderId`                                           | `trackId`         |
+| زرین‌پال      | `Authority`, `Status` (`OK`/`NOK`)                                                  | `Authority`       |
+| پیمنتو        | `Token`, `PaymentId` + هدر `X-HMAC-SHA256-SIGNATURE`                                | `Token`           |
+| آقای پرداخت   | `transid`, `status`, `tracking_number`, `cardnumber`, `invoice_id`, `bank`          | `transid`         |
 
-قبل از `verify` وضعیت callback را چک کنید (مثلاً `success == 1` در زیبال یا `Status == OK` در زرین‌پال).
+قبل از `verify` وضعیت callback را چک کنید (مثلاً `success == 1` در زیبال، `Status == OK` در زرین‌پال، یا `status == 1` در آقای پرداخت).
 
-### زرین‌پال: ارسال Invoice هنگام verify
+### زرین‌پال و آقای پرداخت: ارسال Invoice هنگام verify
 
-زرین‌پال برای تأیید به مبلغ نیاز دارد:
+زرین‌پال و آقای پرداخت برای تأیید به مبلغ نیاز دارند:
 
 ```php
 $result = Payment::gateway('zarinpal')->verify(
     $authority,
     new Invoice(amount: $paymentVerify->amount),
 );
+
+$result = Payment::gateway('aqayepardakht')->verify(
+    $transId,
+    new Invoice(amount: $paymentVerify->amount),
+);
 ```
 
 بدون Invoice، `InvalidArgumentException` پرتاب می‌شود.
+
+مبلغ آقای پرداخت از قبل به تومان است. API تأیید، شماره پیگیری و کارت را برنمی‌گرداند؛ آن‌ها را از callback به نتیجه اضافه کنید:
+
+```php
+use Alireza\Payment\Gateways\AqayePardakht\AqayePardakhtPaymentVerifyResult;
+
+if ($result instanceof AqayePardakhtPaymentVerifyResult) {
+    $result = $result->withCallback($request->all());
+    $result->getRefCode(); // tracking_number در صورت وجود
+    $result->getOrigin();  // شماره کارت ماسک‌شده
+}
+```
 
 ---
 
@@ -303,7 +329,7 @@ Payment::extend('my-gateway', fn (string $name, array $config, $http, $logger)
 |-------------------------------|------------------------------------------------------------|
 | `PaymentRequestFailException` | خطا در ساخت درخواست پرداخت                                 |
 | `PaymentVerifyException`      | خطا یا رد شدن verify                                       |
-| `InvalidArgumentException`    | درگاه تنظیم/پشتیبانی نشده، یا verify زرین‌پال بدون Invoice |
+| `InvalidArgumentException`    | درگاه تنظیم/پشتیبانی نشده، یا verify زرین‌پال / آقای پرداخت بدون Invoice |
 
 هر دو استثنای اول از `PaymentException` ارث می‌برند و متد `getGatewayResponse()` دارند که پاسخ خام HTTP را برمی‌گرداند.
 
@@ -318,7 +344,7 @@ src/
 ├── Data/            Invoice, PaymentRequestResponse, PaymentVerifyResult
 ├── Exceptions/
 ├── Facades/Payment.php
-├── Gateways/        Zibal / Zarinpal / Paymento
+├── Gateways/        Zibal / Zarinpal / Paymento / AqayePardakht
 ├── Http/            PaymentHttpClient (retry, timeout, لاگ)
 ├── Logging/         PaymentLogger
 ├── PaymentManager.php
@@ -329,6 +355,6 @@ src/
 
 ## نکات
 
-- تمام مبالغ ورودی `Invoice` **تومان** هستند (به‌جز پیمنتو که به واحد `fiat_currency` است).
+- تمام مبالغ ورودی `Invoice` **تومان** هستند (به‌جز پیمنتو که به واحد `fiat_currency` است). آقای پرداخت هم تومان می‌گیرد و تبدیل واحد انجام نمی‌شود.
 - درگاه‌ها داخل `PaymentManager` کش می‌شوند؛ هر `Payment::gateway('x')` همان نمونه را برمی‌گرداند.
 - مقدار `merchant_id` و `callback_url` زیبال اجباری است؛ نبودن آن در `.env` خطای TypeError می‌دهد.
